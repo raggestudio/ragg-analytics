@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { FUENTE_VENTA_MANUAL_PIU } from "./ventaManualPiuService";
 
 type CalcularRentabilidadInput = {
   empresa_id: string;
@@ -464,11 +465,10 @@ function construirFilas(input: {
           ) * participacion
         : 0;
 
-    const ventasEfectivas = Math.max(
-      ventasBrutas -
-        descuentoLocalAsignado,
-      0
-    );
+    const ventasEfectivas =
+      producto.fuente === FUENTE_VENTA_MANUAL_PIU
+        ? ventasBrutas
+        : Math.max(ventasBrutas - descuentoLocalAsignado, 0);
 
     const costoCanalAsignado =
       comisionAsignada +
@@ -758,6 +758,7 @@ function aplicarExclusionesParadise(
 
   return productos.filter(
     (producto) =>
+      producto.fuente === FUENTE_VENTA_MANUAL_PIU ||
       Number(producto.cantidad || 0) > 0 ||
       Number(producto.ventas || 0) > 0
   );

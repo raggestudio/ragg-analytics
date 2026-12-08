@@ -207,6 +207,7 @@ export function ImportacionesPage() {
   const [ventasManualesPiu, setVentasManualesPiu] =
     useState<VentaManualPiu[]>([]);
   const [recetaVentaManualId, setRecetaVentaManualId] = useState("");
+  const [ajusteReparto, setAjusteReparto] = useState(false);
   const [destinoVentaManual, setDestinoVentaManual] = useState("todas");
   const [kilosVentaManual, setKilosVentaManual] = useState("15");
   const [precioKgVentaManual, setPrecioKgVentaManual] = useState("350");
@@ -1129,6 +1130,10 @@ export function ImportacionesPage() {
       setMensaje("Seleccioná la receta del sabor vendido.");
       return;
     }
+    if (ajusteReparto && destinoVentaManual === "todas") {
+      setMensaje("Seleccioná la sucursal que facturó la venta.");
+      return;
+    }
     if (sucursalesDestino.length === 0) {
       setMensaje("Seleccioná la sucursal de la venta.");
       return;
@@ -1145,6 +1150,7 @@ export function ImportacionesPage() {
         receta,
         kilos,
         precio_kg: precioKg,
+        ajuste_reparto: ajusteReparto,
         sucursal_ids: sucursalesDestino.map(
           (sucursal) => sucursal.id
         ),
@@ -1156,7 +1162,7 @@ export function ImportacionesPage() {
       await cargarRentabilidad();
 
       setMensaje(
-        `Venta manual guardada: ${resultado.kilos_totales.toLocaleString(
+        `${ajusteReparto ? "Ajuste guardado" : "Venta manual guardada"}: ${resultado.kilos_totales.toLocaleString(
           "es-UY"
         )} kg de ${receta.nombre} por ${moneda(resultado.venta_total)}. ` +
           (destinoVentaManual === "todas"
@@ -1338,14 +1344,32 @@ export function ImportacionesPage() {
             )}
           </select>
 
-          <label style={label}>Asignar venta a</label>
+          <label style={label}>Tipo de movimiento</label>
+          <select
+            style={input}
+            value={ajusteReparto ? "ajuste" : "venta"}
+            onChange={(e) => setAjusteReparto(e.target.value === "ajuste")}
+          >
+            <option value="venta">Agregar venta manual</option>
+            <option value="ajuste">Descontar parte de una venta facturada</option>
+          </select>
+          {ajusteReparto && (
+            <p style={hint}>
+              Cargá los kilos a descontar y el precio por kilo en positivo.
+              La parte asignada a la otra sucursal debe estar cargada en el mismo período.
+            </p>
+          )}
+
+          <label style={label}>
+            {ajusteReparto ? "Sucursal que facturó la venta" : "Asignar venta a"}
+          </label>
           <select
             style={input}
             value={destinoVentaManual}
             onChange={(e) => setDestinoVentaManual(e.target.value)}
           >
             <option value="todas">
-              Repartir entre todas las sucursales
+              {ajusteReparto ? "Seleccioná una sucursal" : "Repartir entre todas las sucursales"}
             </option>
             {sucursales.map((sucursal) => (
               <option key={sucursal.id} value={sucursal.id}>
@@ -1356,7 +1380,7 @@ export function ImportacionesPage() {
 
           <div style={manualGrid}>
             <div>
-              <label style={label}>Kilos vendidos</label>
+              <label style={label}>{ajusteReparto ? "Kilos a descontar" : "Kilos vendidos"}</label>
               <input
                 style={input}
                 type="number"
@@ -1384,11 +1408,14 @@ export function ImportacionesPage() {
             <strong>
               {moneda(
                 Number(kilosVentaManual.replace(",", ".")) *
-                  Number(precioKgVentaManual.replace(",", "."))
+                  Number(precioKgVentaManual.replace(",", ".")) *
+                  (ajusteReparto ? -1 : 1)
               )}
             </strong>
             {" · "}
-            {destinoVentaManual === "todas"
+            {ajusteReparto
+              ? "Descuento de venta y costo por receta"
+              : destinoVentaManual === "todas"
               ? sucursales.length > 0
                 ? `${(
                     Number(kilosVentaManual.replace(",", ".")) /
@@ -1411,9 +1438,9 @@ export function ImportacionesPage() {
             type="button"
             style={button}
             onClick={guardarVentaManualPiu}
-            disabled={guardandoVentaManual || !recetaVentaManualId}
+            disabled={guardandoVentaManual || !recetaVentaManualId || (ajusteReparto && destinoVentaManual === "todas")}
           >
-            {guardandoVentaManual ? "Guardando..." : "Agregar venta manual"}
+            {guardandoVentaManual ? "Guardando..." : ajusteReparto ? "Guardar ajuste" : "Agregar venta manual"}
           </button>
 
           {agruparVentasManuales().length > 0 && (
@@ -1422,7 +1449,7 @@ export function ImportacionesPage() {
               {agruparVentasManuales().map((venta) => (
                 <div key={venta.codigo} style={ventaManualItem}>
                   <div>
-                    <strong>{venta.nombre}</strong>
+                    <strong>{venta.total < 0 ? "Ajuste de reparto · " : ""}{venta.nombre} · </strong>
                     <span>
                       {venta.kilos.toLocaleString("es-UY")} kg ·{" "}
                       {moneda(venta.total)} · {venta.sucursales.join(" / ")}

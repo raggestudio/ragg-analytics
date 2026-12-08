@@ -118,11 +118,16 @@ export async function registrarVentaManualPiu(input: {
   kilos: number;
   precio_kg: number;
   sucursal_ids: string[];
+  ajuste_reparto?: boolean;
 }) {
-  if (input.kilos <= 0) throw new Error("Ingresá una cantidad de kilos mayor a cero.");
-  if (input.precio_kg <= 0) throw new Error("Ingresá un precio por kilo mayor a cero.");
+  if (!Number.isFinite(input.kilos) || input.kilos <= 0) throw new Error("Ingresá una cantidad de kilos mayor a cero.");
+  if (!Number.isFinite(input.precio_kg) || input.precio_kg <= 0) throw new Error("Ingresá un precio por kilo mayor a cero.");
   if (input.sucursal_ids.length === 0) {
     throw new Error("La empresa no tiene sucursales para distribuir la venta.");
+  }
+
+  if (input.ajuste_reparto && input.sucursal_ids.length !== 1) {
+    throw new Error("Seleccioná la sucursal que facturó la venta.");
   }
 
   const nombreProducto = `Venta manual · ${input.receta.nombre}`;
@@ -133,9 +138,10 @@ export async function registrarVentaManualPiu(input: {
   });
 
   const codigoGrupo = `MANUAL-${crypto.randomUUID()}`;
-  const kilosPorSucursal = input.kilos / input.sucursal_ids.length;
-  const ventaPorSucursal =
-    (input.kilos * input.precio_kg) / input.sucursal_ids.length;
+  const kilosTotales = input.ajuste_reparto ? -input.kilos : input.kilos;
+  const ventaTotal = kilosTotales * input.precio_kg;
+  const kilosPorSucursal = kilosTotales / input.sucursal_ids.length;
+  const ventaPorSucursal = ventaTotal / input.sucursal_ids.length;
 
   const filas = input.sucursal_ids.map((sucursalId) => ({
     empresa_id: input.empresa_id,
@@ -163,8 +169,8 @@ export async function registrarVentaManualPiu(input: {
 
   return {
     codigo_grupo: codigoGrupo,
-    kilos_totales: input.kilos,
-    venta_total: input.kilos * input.precio_kg,
+    kilos_totales: kilosTotales,
+    venta_total: ventaTotal,
     kilos_por_sucursal: kilosPorSucursal,
     venta_por_sucursal: ventaPorSucursal,
   };
